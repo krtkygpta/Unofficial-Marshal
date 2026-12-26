@@ -31,6 +31,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -41,7 +42,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.marshall.motif.SettingsStore
-import com.marshall.motif.ble.isHeadphone
+import com.marshall.motif.ble.isEarbud
 import com.marshall.motif.ble.isMilton
 import com.marshall.motif.ble.headphoneBatteryText
 import com.marshall.motif.ble.BleManager
@@ -144,6 +145,9 @@ fun SettingsScreen(
         }
 
         if (state.connected && state.multipointAvailable) {
+            LaunchedEffect(state.deviceAddress, state.isMilton) {
+                if (state.isMilton) ble.refreshMultipoint()
+            }
             SectionBlock("Multipoint") {
                 MarshallCard {
                     if (state.multipointHosts.isEmpty()) {
@@ -188,7 +192,7 @@ fun SettingsScreen(
         }
 
         SectionBlock("Sound behaviour") {
-            if (!state.isHeadphone) {
+            if (state.isEarbud) {
                 ToggleRow(
                     title = "In-ear detection",
                     subtitle = "Pause when an earbud is removed",

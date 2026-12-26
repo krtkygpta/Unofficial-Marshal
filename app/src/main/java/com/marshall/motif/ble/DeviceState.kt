@@ -54,10 +54,12 @@ data class DeviceState(
     val deviceName: String = "",
     val deviceAddress: String = "",
 
+    val deviceBattery: Int? = null,
     val leftBattery: Int? = null,
     val rightBattery: Int? = null,
     val caseBattery: Int? = null,
 
+    val ancModeKnown: Boolean = false,
     val ancMode: Int = 0,                    // 0 off, 1 anc, 2 transparency
     val ancStrength: Int = 50,               // snapped to 25/50/75/100 (4 levels)
     val transparencyStrength: Int = 50,      // snapped to 25/50/75/100 (4 levels)
@@ -145,14 +147,14 @@ internal fun isMiltonName(name: String): Boolean =
 internal val DeviceState.isMilton: Boolean
     get() = isMiltonName(deviceName) || isMiltonName(model)
 
-private fun isHeadphoneName(name: String): Boolean =
-    isMiltonName(name) ||
-        name.contains("Major", ignoreCase = true) ||
-        name.contains("Monitor", ignoreCase = true)
+private val earbudName = Regex(
+    """\b(?:motif|minor|mode[ -]?(?:ii|2))\b""",
+    RegexOption.IGNORE_CASE,
+)
 
-internal val DeviceState.isHeadphone: Boolean
-    get() = isHeadphoneName(deviceName) || isHeadphoneName(model)
+internal val DeviceState.isEarbud: Boolean
+    get() = earbudName.containsMatchIn(model) || earbudName.containsMatchIn(deviceName)
 
-// A single standard Battery Level is stored in the first (left) slot.
+// Prefer the standard device level over compatibility earbud characteristics.
 internal val DeviceState.headphoneBatteryText: String
-    get() = (leftBattery ?: rightBattery)?.let { "$it%" } ?: "—"
+    get() = (deviceBattery ?: leftBattery ?: rightBattery)?.let { "$it%" } ?: "—"

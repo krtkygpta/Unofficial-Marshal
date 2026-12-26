@@ -2,4 +2,5 @@
     <string name="app_name">Unofficial Marshall</string>
     <string name="permission_rationale">Bluetooth access lets the app find, pair with and control your Marshall earbuds.</string>
     <string name="widget_description">Swipe between Motif battery and noise control.</string>
+    <string name="anc_tile">Marshall ANC</string>
 </resources>

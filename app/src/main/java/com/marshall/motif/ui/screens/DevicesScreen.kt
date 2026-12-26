@@ -43,12 +43,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.marshall.motif.R
-import com.marshall.motif.ble.isMiltonName
 import com.marshall.motif.ble.BleManager
 import com.marshall.motif.ble.KnownDevice
 import com.marshall.motif.ui.components.AppTopBar
 import com.marshall.motif.ui.components.EarbudArt
-import com.marshall.motif.ui.components.MiltonArt
+import com.marshall.motif.ui.components.ProductArt
+import com.marshall.motif.ui.components.productArtwork
 import com.marshall.motif.ui.components.GroupedList
 import com.marshall.motif.ui.components.ListDivider
 import com.marshall.motif.ui.components.ScreenScaffold
@@ -66,6 +66,11 @@ fun DevicesScreen(
 ) {
     val state = ble.state
     val devices = ble.knownDevices
+        .groupBy { it.displayKey() }
+        .values.map { matches ->
+            matches.firstOrNull { it.address.equals(state.deviceAddress, ignoreCase = true) }
+                ?: matches.maxBy { it.lastConnectedAt }
+        }
     val dark = isSystemInDarkTheme()
     var pendingForget by remember { mutableStateOf<KnownDevice?>(null) }
 
@@ -76,6 +81,7 @@ fun DevicesScreen(
     val currentAddress = state.deviceAddress
     val hero = devices.firstOrNull { it.address.equals(currentAddress, ignoreCase = true) }
         ?: devices.firstOrNull()
+    val noDevice = hero == null && !state.connected && !state.connecting
 
     ScreenScaffold(
         modifier = modifier,
@@ -102,16 +108,19 @@ fun DevicesScreen(
         },
     ) {
         DeviceProductCard(
+            noDevice = noDevice,
+            model = state.model,
             name = when {
+                noDevice -> "No device"
                 state.deviceName.isNotBlank() -> state.deviceName
                 hero != null -> hero.name
-                else -> "Motif II A.N.C."
+                else -> "Marshall"
             },
             status = when {
                 state.connected -> "Active"
                 state.connecting -> "Connecting…"
                 hero != null -> "Disconnected"
-                else -> "Not paired"
+                else -> "Tap to add a device"
             },
             connected = state.connected,
             leftBattery = state.leftBattery.takeIf { state.connected },
@@ -125,7 +134,7 @@ fun DevicesScreen(
             },
             trailingIcon = when {
                 state.connected -> TrailingIcon.Chevron
-                hero != null || !state.connecting -> TrailingIcon.BtOff
+                hero != null -> TrailingIcon.BtOff
                 else -> TrailingIcon.None
             },
             dark = dark,
@@ -249,6 +258,9 @@ private fun DeviceSwitchRow(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(Space.Sm),
         ) {
+            productArtwork(device.name)?.let { artwork ->
+                ProductArt(artwork, modifier = Modifier.size(48.dp))
+            }
             Column(Modifier.weight(1f)) {
                 Text(
                     text = device.name,
@@ -277,10 +289,23 @@ private fun DeviceSwitchRow(
     }
 }
 
+// Classic and LE can have separate addresses. Keep both available to the scanner.
+private fun KnownDevice.displayKey(): String {
+    if (productArtwork(name) == null) return address
+    return name.lowercase()
+        .replace("[le]", "")
+        .trim()
+        .removePrefix("le-")
+        .removePrefix("marshall ")
+        .filter { it.isLetterOrDigit() }
+}
+
 private enum class TrailingIcon { None, Chevron, BtOff }
 
 @Composable
 private fun DeviceProductCard(
+    noDevice: Boolean,
+    model: String,
     name: String,
     status: String,
     connected: Boolean,
@@ -348,8 +373,16 @@ private fun DeviceProductCard(
                     .background(heroBrush),
                 contentAlignment = Alignment.Center,
             ) {
-                if (isMiltonName(name)) {
-                    MiltonArt(active = connected, modifier = Modifier.size(200.dp))
+                val artwork = productArtwork(model) ?: productArtwork(name)
+                if (noDevice) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_marshall_logo),
+                        contentDescription = "Marshall",
+                        tint = if (dark) Color.White else Color.Black,
+                        modifier = Modifier.size(112.dp),
+                    )
+                } else if (artwork != null) {
+                    ProductArt(artwork, modifier = Modifier.size(200.dp), active = connected)
                 } else {
                     EarbudArt(
                         modifier = Modifier

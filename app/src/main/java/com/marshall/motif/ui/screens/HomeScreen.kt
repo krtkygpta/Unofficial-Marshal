@@ -34,8 +34,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.marshall.motif.ble.isHeadphone
-import com.marshall.motif.ble.isMilton
+import com.marshall.motif.ble.isEarbud
+import com.marshall.motif.ui.components.ProductArt
+import com.marshall.motif.ui.components.productArtwork
 import com.marshall.motif.ble.headphoneBatteryText
 import com.marshall.motif.ble.BleManager
 import com.marshall.motif.ble.Protocol
@@ -63,6 +64,7 @@ fun HomeScreen(
     modifier: Modifier = Modifier,
 ) {
     val state = ble.state
+    val artwork = productArtwork(state.model) ?: productArtwork(state.deviceName)
     var showRename by remember { mutableStateOf(false) }
 
     ScreenScaffold(
@@ -118,8 +120,13 @@ fun HomeScreen(
 
             Spacer(Modifier.height(Space.Xl))
 
+            if (artwork != null) {
+                ProductArt(artwork, modifier = Modifier.size(180.dp))
+                Spacer(Modifier.height(Space.Md))
+            }
+
             if (state.connected || state.connecting) {
-                if (state.isMilton) {
+                if (artwork != null) {
                     Text("Battery ${state.headphoneBatteryText}")
                 } else {
                     BatteryRow(
@@ -210,7 +217,7 @@ fun HomeScreen(
                     icon = Icons.Rounded.GraphicEq,
                     onClick = onOpenSound,
                 )
-                if (!state.isHeadphone) {
+                if (state.isEarbud) {
                     ListDivider()
                     SettingsRow(
                         title = "Controls and gestures",
