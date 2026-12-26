@@ -1,6 +1,6 @@
 # Unofficial Marshall
 
-A fast companion for Marshall Bluetooth earbuds and headphones. Not the
+A fast companion for Marshall Bluetooth earbuds, headphones, and speakers. Not the
 official Marshall app, not affiliated with Marshall Group, Zound, or Airoha.
 
 The name uses “Marshall” only to say **what devices it talks to**. The
@@ -12,7 +12,8 @@ EQ / touch, and (on Motif II) the same custom-EQ path the official app uses.
 
 Current release: **1.1.9**.
 
-**Tested:** Marshall Motif II A.N.C.  
+**Tested and working** — Motif II A.N.C., Emberton II, Major IV, and Milton A.N.C.
+
 **Likely works:** other Zound / Marshall devices on the same BLE profile
 (see [Supported devices](#supported-devices)).
 
@@ -111,14 +112,24 @@ headset so Classic SPP can open.
 
 ## Supported devices
 
-GATT layout comes from the [marshall-protocol](https://github.com/c0ffee-audio/marshall-protocol)
-notes (Marshall Bluetooth app 3.7.1). Same stack as:
+### Tested and working
 
-- Motif II A.N.C. (tested)
-- Motif A.N.C., Minor III / IV, Major IV / V, Monitor II / III A.N.C.
-- Other Zound devices using `0000xxxx-1337-1dea-feed-c0ffee70c0de`
+- **Earbuds** — Motif II A.N.C.
+- **Headphones** — Major IV and Milton A.N.C.
+- **Speaker** — Emberton II
 
-What works per model:
+### Other compatible models
+
+Motif A.N.C., Minor III / IV, Major V, Monitor II / III A.N.C., and other
+Zound devices may work if they use the same BLE profile
+(`0000xxxx-1337-1dea-feed-c0ffee70c0de`). The GATT layout comes from the
+[marshall-protocol](https://github.com/c0ffee-audio/marshall-protocol)
+notes for Marshall Bluetooth app 3.7.1.
+
+### Feature availability
+
+Available controls vary by model. Gestures, in-ear detection, and Find buds
+appear only for recognized earbuds.
 
 | Feature              | Motif II | Other Zound devices      |
 |----------------------|----------|--------------------------|
@@ -126,7 +137,7 @@ What works per model:
 | ANC + strength       | Yes      | If `0013` / `0019`/`001a`|
 | EQ presets           | Yes      | If `0017` exists         |
 | Custom 5-band EQ     | Yes      | Motif II Airoha path     |
-| Touch / wear         | Yes      | If those chars exist     |
+| Touch / wear         | Yes      | Supported earbuds only   |
 | Home widget          | Yes      | Yes                      |
 
 Older Motif / speakers may use Graphical EQ (`000f`), custom preset (`0018`),

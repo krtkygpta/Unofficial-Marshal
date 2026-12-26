@@ -54,10 +54,12 @@ data class DeviceState(
     val deviceName: String = "",
     val deviceAddress: String = "",
 
+    val deviceBattery: Int? = null,
     val leftBattery: Int? = null,
     val rightBattery: Int? = null,
     val caseBattery: Int? = null,
 
+    val ancModeKnown: Boolean = false,
     val ancMode: Int = 0,                    // 0 off, 1 anc, 2 transparency
     val ancStrength: Int = 50,               // snapped to 25/50/75/100 (4 levels)
     val transparencyStrength: Int = 50,      // snapped to 25/50/75/100 (4 levels)
@@ -138,3 +140,21 @@ enum class TouchAction(val byte: Int, val label: String, val subtitle: String) {
             entries.firstOrNull { it.byte == byte } ?: NOTHING
     }
 }
+
+internal fun isMiltonName(name: String): Boolean =
+    name.contains("Milton", ignoreCase = true)
+
+internal val DeviceState.isMilton: Boolean
+    get() = isMiltonName(deviceName) || isMiltonName(model)
+
+private val earbudName = Regex(
+    """\b(?:motif|minor|mode[ -]?(?:ii|2))\b""",
+    RegexOption.IGNORE_CASE,
+)
+
+internal val DeviceState.isEarbud: Boolean
+    get() = earbudName.containsMatchIn(model) || earbudName.containsMatchIn(deviceName)
+
+// Prefer the standard device level over compatibility earbud characteristics.
+internal val DeviceState.headphoneBatteryText: String
+    get() = (deviceBattery ?: leftBattery ?: rightBattery)?.let { "$it%" } ?: "—"

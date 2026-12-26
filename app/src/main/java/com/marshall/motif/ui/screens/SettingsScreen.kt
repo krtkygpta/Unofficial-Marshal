@@ -31,6 +31,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -41,6 +42,9 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.marshall.motif.SettingsStore
+import com.marshall.motif.ble.isEarbud
+import com.marshall.motif.ble.isMilton
+import com.marshall.motif.ble.headphoneBatteryText
 import com.marshall.motif.ble.BleManager
 import com.marshall.motif.ble.MarshallGatt
 import com.marshall.motif.ble.Protocol
@@ -99,7 +103,7 @@ fun SettingsScreen(
                 if (state.manufacturer.isNotEmpty()) InfoRow("Manufacturer", state.manufacturer)
                 InfoRow(
                     "Battery",
-                    buildString {
+                    if (state.isMilton) state.headphoneBatteryText else buildString {
                         append("L ${state.leftBattery?.let { "$it%" } ?: "—"}")
                         append("  ·  R ${state.rightBattery?.let { "$it%" } ?: "—"}")
                         append("  ·  Case ${state.caseBattery?.let { "$it%" } ?: "—"}")
@@ -141,6 +145,9 @@ fun SettingsScreen(
         }
 
         if (state.connected && state.multipointAvailable) {
+            LaunchedEffect(state.deviceAddress, state.isMilton) {
+                if (state.isMilton) ble.refreshMultipoint()
+            }
             SectionBlock("Multipoint") {
                 MarshallCard {
                     if (state.multipointHosts.isEmpty()) {
@@ -185,22 +192,24 @@ fun SettingsScreen(
         }
 
         SectionBlock("Sound behaviour") {
-            ToggleRow(
-                title = "In-ear detection",
-                subtitle = "Pause when an earbud is removed",
-                checked = state.wearDetectEnabled,
-                onCheckedChange = ble::setWearDetect,
-                icon = Icons.Rounded.Hearing,
-                enabled = state.connected,
-            )
-            ToggleRow(
-                title = "Touch controls",
-                subtitle = "Enable the touch surfaces",
-                checked = state.touchEnabled,
-                onCheckedChange = ble::setTouchEnabled,
-                icon = Icons.Rounded.TouchApp,
-                enabled = state.connected,
-            )
+            if (state.isEarbud) {
+                ToggleRow(
+                    title = "In-ear detection",
+                    subtitle = "Pause when an earbud is removed",
+                    checked = state.wearDetectEnabled,
+                    onCheckedChange = ble::setWearDetect,
+                    icon = Icons.Rounded.Hearing,
+                    enabled = state.connected,
+                )
+                ToggleRow(
+                    title = "Touch controls",
+                    subtitle = "Enable the touch surfaces",
+                    checked = state.touchEnabled,
+                    onCheckedChange = ble::setTouchEnabled,
+                    icon = Icons.Rounded.TouchApp,
+                    enabled = state.connected,
+                )
+            }
             ToggleRow(
                 title = "Interaction sounds",
                 subtitle = "Play a tone on touch",

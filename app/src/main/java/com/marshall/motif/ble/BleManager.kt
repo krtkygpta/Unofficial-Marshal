@@ -15,6 +15,7 @@ import com.marshall.motif.EqLibrary
 import com.marshall.motif.EqSnapshot
 import com.marshall.motif.WidgetStateStore
 import android.bluetooth.BluetoothProfile
+import android.bluetooth.BluetoothStatusCodes
 import android.bluetooth.le.ScanCallback
 import android.bluetooth.le.ScanResult
 import android.bluetooth.le.ScanSettings
@@ -29,6 +30,8 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
@@ -111,6 +114,9 @@ class BleManager private constructor(private val context: Context) {
 
     var state by mutableStateOf(DeviceState())
         private set
+
+    private val publishedState = MutableStateFlow(state)
+    internal val deviceUpdates = publishedState.asStateFlow()
 
     var scanResults by mutableStateOf<List<ScanDevice>>(emptyList())
         private set
@@ -260,11 +266,7 @@ class BleManager private constructor(private val context: Context) {
             val device = result.device
             val name = device.name ?: return
             if (name.isBlank()) return
-            val marshall = name.contains("MOTIF", ignoreCase = true) ||
-                    name.contains("Marshall", ignoreCase = true) ||
-                    name.contains("Willem", ignoreCase = true) ||
-                    name.contains("Major", ignoreCase = true) ||
-                    name.contains("Monitor", ignoreCase = true)
+            val marshall = isMarshallName(name)
             scanResults = scanResults.filterNot { it.address == device.address } +
                     ScanDevice(name, device.address, result.rssi, marshall)
             scanning = true
@@ -289,7 +291,7 @@ class BleManager private constructor(private val context: Context) {
     fun restoreSavedDevice() {
         refreshBondedDevices()
         val address = preferences.getString("device_address", "") ?: return
-        if (address.isEmpty()) return
+        if (address.isEmpty() || state.connected || state.connecting) return
         connect(address, userInitiated = false)
     }
 
@@ -375,12 +377,12 @@ class BleManager private constructor(private val context: Context) {
             val knownName = knownDevices.firstOrNull {
                 it.address.equals(address, ignoreCase = true)
             }?.name.orEmpty()
-            state = state.copy(
+            state = DeviceState(
                 connecting = true,
-                connected = false,
                 deviceAddress = address,
-                deviceName = knownName.ifEmpty { state.deviceName },
+                deviceName = knownName.ifEmpty { device.name.orEmpty().removeSuffix(" [LE]") },
             )
+            publishedState.value = state
             rememberDevice(address, state.deviceName.ifBlank { knownName })
             logLine("connect -> $address")
             gatt = device.connectGatt(context, false, gattCallback, BluetoothDevice.TRANSPORT_LE)
@@ -493,7 +495,14 @@ class BleManager private constructor(private val context: Context) {
         val motif = name.contains("MOTIF", ignoreCase = true)
         // Motif Classic (A2DP) shares the name without [LE] and is the wrong GATT target.
         if (motif) return name.contains("[LE]", ignoreCase = true)
-        return name.contains("Marshall", ignoreCase = true) ||
+        return isMarshallName(name)
+    }
+
+    private fun isMarshallName(name: String): Boolean {
+        return isMiltonName(name) ||
+            name.contains("Emberton", ignoreCase = true) ||
+            name.contains("MOTIF", ignoreCase = true) ||
+            name.contains("Marshall", ignoreCase = true) ||
             name.contains("Willem", ignoreCase = true) ||
             name.contains("Major", ignoreCase = true) ||
             name.contains("Monitor", ignoreCase = true)
@@ -532,6 +541,7 @@ class BleManager private constructor(private val context: Context) {
 
     private val gattCallback = object : BluetoothGattCallback() {
         override fun onConnectionStateChange(gatt: BluetoothGatt, status: Int, newState: Int) {
+            if (gatt !== this@BleManager.gatt) return
             when (newState) {
                 BluetoothProfile.STATE_CONNECTED -> {
                     logLine("connected, discovering services")
@@ -573,12 +583,14 @@ class BleManager private constructor(private val context: Context) {
         }
 
         override fun onMtuChanged(gatt: BluetoothGatt, mtu: Int, status: Int) {
+            if (gatt !== this@BleManager.gatt) return
             attMtu = mtu
             logLine("mtu $mtu (write max ${mtu - 3})")
             requestServices(gatt)
         }
 
         override fun onServicesDiscovered(gatt: BluetoothGatt, status: Int) {
+            if (gatt !== this@BleManager.gatt) return
             if (status != BluetoothGatt.GATT_SUCCESS) {
                 connectionFailed("Connected but services could not be loaded")
                 return
@@ -598,16 +610,19 @@ class BleManager private constructor(private val context: Context) {
                 multipointAvailable = chars.containsKey(MarshallGatt.BT_CONNECTION_CONTROL),
             )
             reconnectAttempts = 0
+            publishedState.value = state
             rememberDevice(gatt.device.address, state.deviceName)
             postMessage("Connected to " + state.deviceName)
             gattMap.forEach { logLine(it) }
             scope.launch {
                 readAll()
                 subscribeAll()
-                resumeAirohaDsp()
-                raceSpp.ensureConnected(adapter)
-                refreshMultipoint()
-                maybeRestoreCustomEq()
+                // Classic SPP targets a paired Motif. Open it only for explicit operations.
+                if (state.deviceName.contains("Motif", ignoreCase = true)) {
+                    resumeAirohaDsp()
+                    maybeRestoreCustomEq()
+                }
+                if (gatt === this@BleManager.gatt && !state.isMilton) refreshMultipoint()
             }
         }
 
@@ -616,6 +631,7 @@ class BleManager private constructor(private val context: Context) {
             characteristic: BluetoothGattCharacteristic,
             status: Int,
         ) {
+            if (gatt !== this@BleManager.gatt) return
             completeGattOp(status) {
                 if (status == BluetoothGatt.GATT_SUCCESS) {
                     applyValue(characteristic, characteristic.value)
@@ -628,6 +644,7 @@ class BleManager private constructor(private val context: Context) {
             characteristic: BluetoothGattCharacteristic,
             status: Int,
         ) {
+            if (gatt !== this@BleManager.gatt) return
             completeGattOp(status) {
                 if (status == BluetoothGatt.GATT_SUCCESS) {
                     logLine("write ok " + friendlyName(characteristic.uuid))
@@ -642,6 +659,7 @@ class BleManager private constructor(private val context: Context) {
             descriptor: BluetoothGattDescriptor,
             status: Int,
         ) {
+            if (gatt !== this@BleManager.gatt) return
             completeGattOp(status)
         }
 
@@ -649,7 +667,7 @@ class BleManager private constructor(private val context: Context) {
             gatt: BluetoothGatt,
             characteristic: BluetoothGattCharacteristic,
         ) {
-            applyValue(characteristic, characteristic.value)
+            if (gatt === this@BleManager.gatt) applyValue(characteristic, characteristic.value)
         }
     }
 
@@ -795,24 +813,32 @@ class BleManager private constructor(private val context: Context) {
         }
     }
 
+    private fun useOnConnect(uuid: UUID): Boolean {
+        if (!state.isMilton) return true
+        return when (uuid) {
+            MarshallGatt.TOUCH_MAP, MarshallGatt.TOUCH_LOCK,
+            MarshallGatt.WEAR_SENSOR_ACTION, MarshallGatt.WEAR_SENSOR_STATUS -> false
+            MarshallGatt.LEFT_BATTERY, MarshallGatt.RIGHT_BATTERY,
+            MarshallGatt.CASE_BATTERY -> standardBatteryChars.isEmpty()
+            else -> true
+        }
+    }
+
     private suspend fun readAll() {
         val readable = chars.entries
             .filter { (uuid, characteristic) ->
-                uuid !in SKIP_IDLE_CHARS &&
+                uuid !in SKIP_IDLE_CHARS && useOnConnect(uuid) &&
                     hasProperty(characteristic, BluetoothGattCharacteristic.PROPERTY_READ)
             }
+            .sortedByDescending { it.key == MarshallGatt.ANC_CONFIG }
             .map { it.value }
-        for (characteristic in readable) {
-            ops.send { gattRead(characteristic) }
-        }
-        for (characteristic in batteryStatusChars) {
+        val connection = gatt
+        val battery = if (state.isMilton) standardBatteryChars.toList()
+            else batteryStatusChars + standardBatteryChars
+        val reads = if (state.isMilton) battery + readable else readable + battery
+        for (characteristic in reads) {
             if (hasProperty(characteristic, BluetoothGattCharacteristic.PROPERTY_READ)) {
-                ops.send { gattRead(characteristic) }
-            }
-        }
-        for (characteristic in standardBatteryChars) {
-            if (hasProperty(characteristic, BluetoothGattCharacteristic.PROPERTY_READ)) {
-                ops.send { gattRead(characteristic) }
+                ops.send { if (connection === gatt) gattRead(characteristic) }
             }
         }
     }
@@ -823,9 +849,10 @@ class BleManager private constructor(private val context: Context) {
             chars.containsKey(MarshallGatt.CASE_BATTERY)
 
     private suspend fun subscribeAll() {
+        val connection = gatt
         val wanted = chars.entries
             .filter { (uuid, characteristic) ->
-                uuid in NOTIFY_CHARS &&
+                uuid in NOTIFY_CHARS && useOnConnect(uuid) &&
                     (hasProperty(characteristic, BluetoothGattCharacteristic.PROPERTY_NOTIFY) ||
                         hasProperty(characteristic, BluetoothGattCharacteristic.PROPERTY_INDICATE))
             }
@@ -835,7 +862,7 @@ class BleManager private constructor(private val context: Context) {
                     hasProperty(it, BluetoothGattCharacteristic.PROPERTY_INDICATE)
             }
         for (characteristic in wanted) {
-            ops.send { enableNotifications(characteristic) }
+            ops.send { if (connection === gatt) enableNotifications(characteristic) }
         }
     }
 
@@ -865,7 +892,7 @@ class BleManager private constructor(private val context: Context) {
         val started = try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 gatt?.writeCharacteristic(characteristic, value, BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT) ==
-                        BluetoothGatt.GATT_SUCCESS
+                        BluetoothStatusCodes.SUCCESS
             } else {
                 characteristic.writeType = BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT
                 characteristic.value = value
@@ -926,9 +953,18 @@ class BleManager private constructor(private val context: Context) {
 
     private fun applyValue(characteristic: BluetoothGattCharacteristic, value: ByteArray?) {
         if (value == null || value.isEmpty()) return
-        val uuid = MarshallGatt.canonical(characteristic.uuid)
+        val uuid = if (chars[MarshallGatt.ANC_CONFIG] === characteristic) {
+            MarshallGatt.ANC_CONFIG
+        } else {
+            MarshallGatt.canonical(characteristic.uuid)
+        }
         when (uuid) {
-            MarshallGatt.ANC_CONFIG -> state = state.copy(ancMode = value[0].toInt())
+            MarshallGatt.ANC_CONFIG -> {
+                if (chars[uuid] !== characteristic) return
+                val mode = value[0].toInt()
+                if (state.ancModeKnown && state.ancMode == mode) return
+                state = state.copy(ancMode = mode, ancModeKnown = true)
+            }
             MarshallGatt.ANC_VALUE ->
                 state = state.copy(ancStrength = Protocol.snapStrength(value[0].toInt() and 0xff))
 
@@ -1015,6 +1051,7 @@ class BleManager private constructor(private val context: Context) {
     }
 
     private fun publishWidgetState() {
+        publishedState.value = state
         WidgetStateStore.save(
             context = context,
             left = state.leftBattery,
@@ -1037,7 +1074,13 @@ class BleManager private constructor(private val context: Context) {
      * the Tymphany L/R/case UUIDs.
      */
     private fun applyStandardBattery(characteristic: BluetoothGattCharacteristic, value: ByteArray) {
-        val percent = batteryPercent(value)
+        val percent = (value[0].toInt() and 0xff).takeIf { it <= 100 } ?: return
+        if (state.isMilton) {
+            // Milton has one battery. Never map its level to the case or ignore it
+            // because the firmware also advertises earbud UUIDs.
+            state = state.copy(deviceBattery = percent, leftBattery = percent)
+            return
+        }
         val identified = identifierSlot(statusBytes(characteristic))
         val slot = identified ?: if (hasDedicatedBatteries()) {
             null
@@ -1206,6 +1249,7 @@ class BleManager private constructor(private val context: Context) {
 
     private suspend fun maybeRestoreCustomEq() {
         delay(400)
+        if (!state.connected || !state.deviceName.contains("Motif", ignoreCase = true)) return
         if (state.eqPreset != Protocol.EqPreset.CUSTOM.id) return
         val last = eqLibrary.lastBands()
         if (last.all { it == 0 } && state.customEq.all { it == 0 }) return
@@ -1375,7 +1419,7 @@ class BleManager private constructor(private val context: Context) {
                         characteristic,
                         value,
                         BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE,
-                    ) == BluetoothGatt.GATT_SUCCESS
+                    ) == BluetoothStatusCodes.SUCCESS
                 } else {
                     characteristic.writeType = BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE
                     characteristic.value = value

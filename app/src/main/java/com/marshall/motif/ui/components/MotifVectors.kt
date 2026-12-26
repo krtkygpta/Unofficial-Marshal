@@ -134,3 +134,25 @@ private fun MotifIllustration(
         )
     }
 }
+
+@DrawableRes
+internal fun productArtwork(name: String): Int? = when {
+    name.contains("Emberton", ignoreCase = true) -> R.drawable.motif_emberton
+    name.contains("Milton", ignoreCase = true) -> R.drawable.motif_milton
+    name.contains("Major", ignoreCase = true) -> R.drawable.motif_major
+    else -> null
+}
+
+@Composable
+internal fun ProductArt(
+    @DrawableRes artwork: Int,
+    modifier: Modifier = Modifier,
+    active: Boolean = true,
+) {
+    Image(
+        painter = painterResource(artwork),
+        contentDescription = null,
+        modifier = modifier.alpha(if (active) 1f else 0.48f),
+        contentScale = ContentScale.Fit,
+    )
+}
