@@ -138,3 +138,21 @@ enum class TouchAction(val byte: Int, val label: String, val subtitle: String) {
             entries.firstOrNull { it.byte == byte } ?: NOTHING
     }
 }
+
+internal fun isMiltonName(name: String): Boolean =
+    name.contains("Milton", ignoreCase = true)
+
+internal val DeviceState.isMilton: Boolean
+    get() = isMiltonName(deviceName) || isMiltonName(model)
+
+private fun isHeadphoneName(name: String): Boolean =
+    isMiltonName(name) ||
+        name.contains("Major", ignoreCase = true) ||
+        name.contains("Monitor", ignoreCase = true)
+
+internal val DeviceState.isHeadphone: Boolean
+    get() = isHeadphoneName(deviceName) || isHeadphoneName(model)
+
+// A single standard Battery Level is stored in the first (left) slot.
+internal val DeviceState.headphoneBatteryText: String
+    get() = (leftBattery ?: rightBattery)?.let { "$it%" } ?: "—"

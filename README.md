@@ -118,6 +118,11 @@ notes (Marshall Bluetooth app 3.7.1). Same stack as:
 - Motif A.N.C., Minor III / IV, Major IV / V, Monitor II / III A.N.C.
 - Other Zound devices using `0000xxxx-1337-1dea-feed-c0ffee70c0de`
 
+**Milton A.N.C. (experimental)** appears in scans and paired devices even
+without the Marshall prefix. The app expects one headphone battery and uses
+the existing GATT controls. ANC, EQ and battery reporting are unverified on
+Milton hardware. If controls are missing, check the GATT map in Settings.
+
 What works per model:
 
 | Feature              | Motif II | Other Zound devices      |

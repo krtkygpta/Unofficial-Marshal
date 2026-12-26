@@ -34,6 +34,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.marshall.motif.ble.isHeadphone
+import com.marshall.motif.ble.isMilton
+import com.marshall.motif.ble.headphoneBatteryText
 import com.marshall.motif.ble.BleManager
 import com.marshall.motif.ble.Protocol
 import com.marshall.motif.ui.components.AncModeRow
@@ -116,12 +119,16 @@ fun HomeScreen(
             Spacer(Modifier.height(Space.Xl))
 
             if (state.connected || state.connecting) {
-                BatteryRow(
-                    left = state.leftBattery,
-                    right = state.rightBattery,
-                    case = state.caseBattery,
-                    modifier = Modifier.fillMaxWidth(),
-                )
+                if (state.isMilton) {
+                    Text("Battery ${state.headphoneBatteryText}")
+                } else {
+                    BatteryRow(
+                        left = state.leftBattery,
+                        right = state.rightBattery,
+                        case = state.caseBattery,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
             }
 
             if (state.connecting) {
@@ -203,27 +210,29 @@ fun HomeScreen(
                     icon = Icons.Rounded.GraphicEq,
                     onClick = onOpenSound,
                 )
-                ListDivider()
-                SettingsRow(
-                    title = "Controls and gestures",
-                    subtitle = "Customize taps and holds",
-                    icon = Icons.Rounded.TouchApp,
-                    onClick = onOpenControls,
-                )
-                ListDivider()
-                SettingsRow(
-                    title = "In-ear detection",
-                    subtitle = if (state.wearDetectEnabled) "On" else "Off",
-                    icon = Icons.Rounded.Hearing,
-                    onClick = onOpenWear,
-                )
-                ListDivider()
-                SettingsRow(
-                    title = "Find buds",
-                    subtitle = "Ring left or right",
-                    icon = Icons.Rounded.NotificationsActive,
-                    onClick = onOpenFind,
-                )
+                if (!state.isHeadphone) {
+                    ListDivider()
+                    SettingsRow(
+                        title = "Controls and gestures",
+                        subtitle = "Customize taps and holds",
+                        icon = Icons.Rounded.TouchApp,
+                        onClick = onOpenControls,
+                    )
+                    ListDivider()
+                    SettingsRow(
+                        title = "In-ear detection",
+                        subtitle = if (state.wearDetectEnabled) "On" else "Off",
+                        icon = Icons.Rounded.Hearing,
+                        onClick = onOpenWear,
+                    )
+                    ListDivider()
+                    SettingsRow(
+                        title = "Find buds",
+                        subtitle = "Ring left or right",
+                        icon = Icons.Rounded.NotificationsActive,
+                        onClick = onOpenFind,
+                    )
+                }
                 ListDivider()
                 SettingsRow(
                     title = "Device settings",

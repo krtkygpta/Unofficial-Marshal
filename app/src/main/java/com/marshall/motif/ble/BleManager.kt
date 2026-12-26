@@ -260,11 +260,7 @@ class BleManager private constructor(private val context: Context) {
             val device = result.device
             val name = device.name ?: return
             if (name.isBlank()) return
-            val marshall = name.contains("MOTIF", ignoreCase = true) ||
-                    name.contains("Marshall", ignoreCase = true) ||
-                    name.contains("Willem", ignoreCase = true) ||
-                    name.contains("Major", ignoreCase = true) ||
-                    name.contains("Monitor", ignoreCase = true)
+            val marshall = isMarshallName(name)
             scanResults = scanResults.filterNot { it.address == device.address } +
                     ScanDevice(name, device.address, result.rssi, marshall)
             scanning = true
@@ -493,7 +489,13 @@ class BleManager private constructor(private val context: Context) {
         val motif = name.contains("MOTIF", ignoreCase = true)
         // Motif Classic (A2DP) shares the name without [LE] and is the wrong GATT target.
         if (motif) return name.contains("[LE]", ignoreCase = true)
-        return name.contains("Marshall", ignoreCase = true) ||
+        return isMarshallName(name)
+    }
+
+    private fun isMarshallName(name: String): Boolean {
+        return isMiltonName(name) ||
+            name.contains("MOTIF", ignoreCase = true) ||
+            name.contains("Marshall", ignoreCase = true) ||
             name.contains("Willem", ignoreCase = true) ||
             name.contains("Major", ignoreCase = true) ||
             name.contains("Monitor", ignoreCase = true)

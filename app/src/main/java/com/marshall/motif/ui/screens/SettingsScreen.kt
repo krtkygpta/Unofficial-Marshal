@@ -41,6 +41,9 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.marshall.motif.SettingsStore
+import com.marshall.motif.ble.isHeadphone
+import com.marshall.motif.ble.isMilton
+import com.marshall.motif.ble.headphoneBatteryText
 import com.marshall.motif.ble.BleManager
 import com.marshall.motif.ble.MarshallGatt
 import com.marshall.motif.ble.Protocol
@@ -99,7 +102,7 @@ fun SettingsScreen(
                 if (state.manufacturer.isNotEmpty()) InfoRow("Manufacturer", state.manufacturer)
                 InfoRow(
                     "Battery",
-                    buildString {
+                    if (state.isMilton) state.headphoneBatteryText else buildString {
                         append("L ${state.leftBattery?.let { "$it%" } ?: "—"}")
                         append("  ·  R ${state.rightBattery?.let { "$it%" } ?: "—"}")
                         append("  ·  Case ${state.caseBattery?.let { "$it%" } ?: "—"}")
@@ -185,22 +188,24 @@ fun SettingsScreen(
         }
 
         SectionBlock("Sound behaviour") {
-            ToggleRow(
-                title = "In-ear detection",
-                subtitle = "Pause when an earbud is removed",
-                checked = state.wearDetectEnabled,
-                onCheckedChange = ble::setWearDetect,
-                icon = Icons.Rounded.Hearing,
-                enabled = state.connected,
-            )
-            ToggleRow(
-                title = "Touch controls",
-                subtitle = "Enable the touch surfaces",
-                checked = state.touchEnabled,
-                onCheckedChange = ble::setTouchEnabled,
-                icon = Icons.Rounded.TouchApp,
-                enabled = state.connected,
-            )
+            if (!state.isHeadphone) {
+                ToggleRow(
+                    title = "In-ear detection",
+                    subtitle = "Pause when an earbud is removed",
+                    checked = state.wearDetectEnabled,
+                    onCheckedChange = ble::setWearDetect,
+                    icon = Icons.Rounded.Hearing,
+                    enabled = state.connected,
+                )
+                ToggleRow(
+                    title = "Touch controls",
+                    subtitle = "Enable the touch surfaces",
+                    checked = state.touchEnabled,
+                    onCheckedChange = ble::setTouchEnabled,
+                    icon = Icons.Rounded.TouchApp,
+                    enabled = state.connected,
+                )
+            }
             ToggleRow(
                 title = "Interaction sounds",
                 subtitle = "Play a tone on touch",

@@ -43,10 +43,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.marshall.motif.R
+import com.marshall.motif.ble.isMiltonName
 import com.marshall.motif.ble.BleManager
 import com.marshall.motif.ble.KnownDevice
 import com.marshall.motif.ui.components.AppTopBar
 import com.marshall.motif.ui.components.EarbudArt
+import com.marshall.motif.ui.components.MiltonArt
 import com.marshall.motif.ui.components.GroupedList
 import com.marshall.motif.ui.components.ListDivider
 import com.marshall.motif.ui.components.ScreenScaffold
@@ -137,7 +139,7 @@ fun DevicesScreen(
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text(
-                        text = "No saved products yet. Scan to add Motif, Major, or another Marshall on the same BLE profile.",
+                        text = "No saved products yet. Scan to add Motif, Major, Milton, or another Marshall on the same BLE profile.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(Space.Md),
@@ -346,17 +348,19 @@ private fun DeviceProductCard(
                     .background(heroBrush),
                 contentAlignment = Alignment.Center,
             ) {
-                // Square-ish canvas so the balanced composition stays centered
-                // (wide-only layout stretched the buds off the optical mid).
-                EarbudArt(
-                    modifier = Modifier
-                        .fillMaxWidth(0.88f)
-                        .height(200.dp),
-                    leftBattery = leftBattery,
-                    rightBattery = rightBattery,
-                    active = connected,
-                    lightTheme = !dark,
-                )
+                if (isMiltonName(name)) {
+                    MiltonArt(active = connected, modifier = Modifier.size(200.dp))
+                } else {
+                    EarbudArt(
+                        modifier = Modifier
+                            .fillMaxWidth(0.88f)
+                            .height(200.dp),
+                        leftBattery = leftBattery,
+                        rightBattery = rightBattery,
+                        active = connected,
+                        lightTheme = !dark,
+                    )
+                }
             }
         }
     }
