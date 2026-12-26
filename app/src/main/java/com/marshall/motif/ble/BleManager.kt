@@ -15,6 +15,7 @@ import com.marshall.motif.EqLibrary
 import com.marshall.motif.EqSnapshot
 import com.marshall.motif.WidgetStateStore
 import android.bluetooth.BluetoothProfile
+import android.bluetooth.BluetoothStatusCodes
 import android.bluetooth.le.ScanCallback
 import android.bluetooth.le.ScanResult
 import android.bluetooth.le.ScanSettings
@@ -891,7 +892,7 @@ class BleManager private constructor(private val context: Context) {
         val started = try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 gatt?.writeCharacteristic(characteristic, value, BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT) ==
-                        BluetoothGatt.GATT_SUCCESS
+                        BluetoothStatusCodes.SUCCESS
             } else {
                 characteristic.writeType = BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT
                 characteristic.value = value
@@ -1418,7 +1419,7 @@ class BleManager private constructor(private val context: Context) {
                         characteristic,
                         value,
                         BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE,
-                    ) == BluetoothGatt.GATT_SUCCESS
+                    ) == BluetoothStatusCodes.SUCCESS
                 } else {
                     characteristic.writeType = BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE
                     characteristic.value = value
